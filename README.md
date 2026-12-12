@@ -1,6 +1,13 @@
 # jcsv 0.1.0
 
-[Download the standalone source, tests, and examples](jcsv-0.1.0.zip). Unpack the ZIP first and run the commands below from that folder.
+## Install from GitHub
+
+From a Ject 1.0 application directory:
+
+```sh
+ject add jcsv --git https://github.com/riffifi/jcsv --branch main
+ject install --locked
+```
 
 A source-only Ject 1.0 CSV reader and writer. No Cargo or system CSV tools needed.
 
