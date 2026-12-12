@@ -1,0 +1,110 @@
+import "io" as io
+
+fn check_delimiter(delimiter)
+    if type_of(delimiter) != "string" then
+        throw "jcsv: delimiter must be a string"
+    end
+    if len(split(delimiter, "")) != 1 or delimiter == "\"" or delimiter == "\n" or delimiter == "\r" or delimiter == "﻿" then
+        throw "jcsv: delimiter must be one character other than a quote, line break, or byte-order mark"
+    end
+end
+
+# States: start of field, unquoted, quoted, following a closing quote.
+export fn parse(text, delimiter=",")
+    check_delimiter(delimiter)
+    if type_of(text) != "string" then
+        throw "jcsv: input must be a string"
+    end
+    let chars = split(text, "")
+    let rows = []
+    let row = []
+    let field_chars = []
+    let state = 0
+    let offset = 0
+    if len(chars) > 0 and chars[0] == "﻿" then
+        offset = 1
+    end
+    while offset < len(chars) do
+        let c = chars[offset]
+        if state == 2 then
+            if c == "\"" then
+                state = 3
+            else
+                field_chars.push(c)
+            end
+        elseif state == 3 and c == "\"" then
+            field_chars.push(c)
+            state = 2
+        elseif c == delimiter or c == "\n" or c == "\r" then
+            row.push(join(field_chars, ""))
+            field_chars = []
+            state = 0
+            if c != delimiter then
+                rows.push(row)
+                row = []
+                if c == "\r" and offset + 1 < len(chars) and chars[offset + 1] == "\n" then
+                    offset = offset + 1
+                end
+            end
+        elseif state == 3 then
+            throw "jcsv: unexpected character after closing quote at offset $offset"
+        elseif c == "\"" then
+            if state != 0 then
+                throw "jcsv: unexpected quote in unquoted field at offset $offset"
+            end
+            state = 2
+        else
+            field_chars.push(c)
+            state = 1
+        end
+        offset = offset + 1
+    end
+    if state == 2 then
+        throw "jcsv: unterminated quoted field"
+    end
+    if state != 0 or len(row) > 0 then
+        row.push(join(field_chars, ""))
+        rows.push(row)
+    end
+    return rows
+end
+
+export fn stringify(rows, delimiter=",", newline="\r\n")
+    check_delimiter(delimiter)
+    if newline != "\n" and newline != "\r\n" then
+        throw "jcsv: newline must be LF or CRLF"
+    end
+    if type_of(rows) != "array" then
+        throw "jcsv: rows must be an array"
+    end
+    let lines = []
+    for row in rows do
+        if type_of(row) != "array" or len(row) == 0 then
+            throw "jcsv: each row must be a non-empty array"
+        end
+        let cells = []
+        for field in row do
+            if type_of(field) != "string" then
+                throw "jcsv: cells must be strings; convert numeric values explicitly"
+            end
+            if field == "" or delimiter in field or "\"" in field or "\n" in field or "\r" in field or "﻿" in field then
+                cells.push("\"" + replace(field, "\"", "\"\"") + "\"")
+            else
+                cells.push(field)
+            end
+        end
+        lines.push(join(cells, delimiter))
+    end
+    if len(lines) == 0 then
+        return ""
+    end
+    return join(lines, newline) + newline
+end
+
+export fn read(path, delimiter=",")
+    return parse(io.read_file(path), delimiter)
+end
+
+export fn write(path, rows, delimiter=",", newline="\r\n")
+    return io.write_file(path, stringify(rows, delimiter, newline))
+end
