@@ -1,0 +1,22 @@
+import "../src/lib.ject" as csv
+
+assert(csv.parse("") == [])
+assert(csv.parse("\n\n") == [[""], [""]])
+assert(csv.parse("a,,\n,") == [["a", "", ""], ["", ""]])
+assert(csv.parse("﻿one,two\r\nα,β\r\n") == [["one", "two"], ["α", "β"]])
+assert(csv.parse("\"line\r\nbreak\",\"said \"\"hi\"\"\"\n") == [["line\r\nbreak", "said \"hi\""]])
+assert(csv.parse("\"\",x,") == [["", "x", ""]])
+assert(csv.parse("a💠\"b💠c\"", "💠") == [["a", "b💠c"]])
+assert(csv.parse(csv.stringify([[""], ["", "a,b", "a\"b", "💡", "line\nbreak", "﻿BOM"]])) == [[""], ["", "a,b", "a\"b", "💡", "line\nbreak", "﻿BOM"]])
+assert(csv.stringify([["a", "b"]], ";", "\n") == "a;b\n")
+
+let rejected = 0
+for malformed in ["\"unclosed", "ab\"c", "\"ok\"x"] do
+    try
+        csv.parse(malformed)
+    catch e
+        assert("jcsv:" in to_string(e))
+        rejected = rejected + 1
+    end
+end
+assert(rejected == 3)
