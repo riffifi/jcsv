@@ -108,3 +108,44 @@ end
 export fn write(path, rows, delimiter=",", newline="\r\n")
     return io.write_file(path, stringify(rows, delimiter, newline))
 end
+
+# Convert parsed rows into dictionaries without guessing types or losing cells.
+export fn parse_records(text, delimiter=",")
+    let rows = parse(text, delimiter)
+    if len(rows) == 0 then
+        return []
+    end
+    let header = rows[0]
+    let seen = {}
+    for name in header do
+        if name == "" then
+            throw "jcsv: header names must not be empty"
+        end
+        if has_key(seen, name) then
+            throw "jcsv: duplicate header name"
+        end
+        seen[name] = true
+    end
+    let records = []
+    let i = 1
+    while i < len(rows) do
+        let cells = rows[i]
+        if len(cells) != len(header) then
+            let record_number = i + 1
+            throw "jcsv: record $record_number has a different number of fields than the header"
+        end
+        let record = {}
+        let j = 0
+        while j < len(header) do
+            record[header[j]] = cells[j]
+            j = j + 1
+        end
+        records.push(record)
+        i = i + 1
+    end
+    return records
+end
+
+export fn read_records(path, delimiter=",")
+    return parse_records(io.read_file(path), delimiter)
+end
