@@ -1,4 +1,4 @@
-# jcsv 0.1.0
+# jcsv 0.2.0
 
 ## Install from GitHub
 
@@ -28,3 +28,19 @@ csv.write("people.csv", rows)
 - The parser rejects misplaced quotes and unclosed fields. It is not a streaming parser and doesn't infer column types, enforce row widths, or neutralize spreadsheet formulas. Treat data from untrusted sources accordingly when opening exported files in a spreadsheet.
 
 Run `ject check` and `ject test` from this directory.
+
+## Header-based records
+
+```ject
+let records = csv.parse_records("name,city\nAda,\"London, UK\"\n")
+print records[0]["city"]
+```
+
+`parse_records(text, delimiter=",")` and `read_records(path, delimiter=",")`
+use the first record as the header and return an array of dictionaries.
+Keys are matched exactly (case-sensitive, not trimmed), and cells remain
+strings, including empty cells and values such as `007`. Empty input or
+a valid header with no data yields `[]`. Empty or duplicate headers and
+ragged data rows are rejected rather than silently dropping cells. Error
+record numbers are one-based, count the header, and do not count newlines
+inside quoted cells. Use `parse` or `read` for headerless or ragged data.
