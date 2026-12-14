@@ -20,3 +20,25 @@ for malformed in ["\"unclosed", "ab\"c", "\"ok\"x"] do
     end
 end
 assert(rejected == 3)
+
+assert(csv.parse_records("") == [])
+assert(csv.parse_records("name,city\n") == [])
+let people = csv.parse_records("﻿name;city;id\r\nAna;\"Rio; RJ\";007\r\nBia;;8", ";")
+assert(people == [{name: "Ana", city: "Rio; RJ", id: "007"}, {name: "Bia", city: "", id: "8"}])
+assert(csv.parse_records("\"contact\nname\",NAME\na,b")[0]["contact\nname"] == "a")
+assert(csv.parse_records("keys,constructor\na,b") == [{keys: "a", constructor: "b"}])
+
+fn records_error(source, marker)
+    let matched = false
+    try
+        csv.parse_records(source)
+    catch e
+        matched = marker in to_string(e)
+    end
+    assert(matched)
+end
+
+records_error("name,name\nAda,Lovelace", "duplicate header")
+records_error("name,\nAda,London", "header names must not be empty")
+records_error("name,city\nAda", "record 2")
+records_error("name,city\nAda,London\nGrace,NY,extra", "record 3")
